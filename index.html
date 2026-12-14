@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>マイ・バケットリスト | やりたいことリスト</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans JP & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans JP"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-brand-100 selection:text-brand-700">
+
+    <!-- ヘッダー -->
+    <header class="bg-gradient-to-r from-teal-600 via-brand-600 to-emerald-600 text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/20 backdrop-blur-xs text-white p-2.5 rounded-xl shadow-xs border border-white/20">
+                    <i data-lucide="compass" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">バケットリスト</h1>
+                    <p class="text-xs sm:text-sm text-teal-100">人生でやりたいことを可視化して思い出とともに残そう</p>
+                </div>
+            </div>
+
+            <!-- アクションボタン群（バックアップ・復元・リセット） -->
+            <div class="flex items-center gap-2 self-end sm:self-auto">
+                <button id="exportBtn" title="JSONファイルとして保存" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-teal-900 bg-white hover:bg-teal-50 rounded-xl shadow-xs transition-colors">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>保存</span>
+                </button>
+                <label for="importInput" title="JSONファイルから復元" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-teal-900 bg-white hover:bg-teal-50 rounded-xl shadow-xs transition-colors">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    <span>読込</span>
+                    <input type="file" id="importInput" accept=".json" class="hidden">
+                </label>
+                <button id="resetBtn" title="すべて初期化" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-rose-500/90 hover:bg-rose-600 rounded-xl shadow-xs transition-colors">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span>リセット</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+        <!-- コントロール＆進捗ダッシュボード -->
+        <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 space-y-5">
+            <!-- 対象期間（範囲指定）エリア -->
+            <div class="pb-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span class="text-sm font-bold text-slate-700 flex items-center gap-1.5">
+                        <i data-lucide="calendar-range" class="w-4 h-4 text-brand-600"></i>
+                        <span>対象期間:</span>
+                    </span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="date" id="startDateInput" aria-label="開始日"
+                            class="px-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all">
+                        <span class="text-slate-400 font-medium">〜</span>
+                        <input type="date" id="endDateInput" aria-label="終了日"
+                            class="px-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all">
+                    </div>
+                    <button type="button" id="setThisYearBtn"
+                        class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors">
+                        今年1年間をセット
+                    </button>
+                </div>
+                <div class="text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 px-3.5 py-1.5 rounded-xl border border-brand-100 self-start lg:self-auto">
+                    <span id="periodDisplayLabel">期間未設定</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                <!-- 目標個数設定エリア -->
+                <div class="md:col-span-5 space-y-2">
+                    <label for="targetCountInput" class="block text-sm font-bold text-slate-700 flex items-center gap-1.5">
+                        <i data-lucide="list-ordered" class="w-4 h-4 text-brand-600"></i>
+                        <span>目標個数の設定（1〜1000個）</span>
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="targetCountInput" min="1" max="1000" value="30" 
+                            class="w-28 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-center font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all">
+                        <button id="applyCountBtn" 
+                            class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors active:scale-95">
+                            適用
+                        </button>
+                    </div>
+                    <!-- クイックプリセット -->
+                    <div class="flex items-center gap-1.5 pt-1">
+                        <span class="text-xs text-slate-400">プリセット:</span>
+                        <button type="button" data-preset="10" class="preset-btn px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition-colors">10個</button>
+                        <button type="button" data-preset="30" class="preset-btn px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition-colors">30個</button>
+                        <button type="button" data-preset="50" class="preset-btn px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition-colors">50個</button>
+                        <button type="button" data-preset="100" class="preset-btn px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition-colors">100個</button>
+                    </div>
+                </div>
+
+                <!-- 達成率プログレスバー -->
+                <div class="md:col-span-7 bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-2.5">
+                    <div class="flex items-end justify-between">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">達成状況</span>
+                            <div class="flex items-baseline gap-2 mt-0.5">
+                                <span id="completedCountText" class="text-2xl sm:text-3xl font-bold text-brand-600">0</span>
+                                <span class="text-sm text-slate-500 font-medium">/ <span id="totalCountText">30</span> 項目達成</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span id="progressPercentText" class="text-xl sm:text-2xl font-bold text-slate-800">0%</span>
+                        </div>
+                    </div>
+                    <div class="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
+                        <div id="progressBar" class="bg-gradient-to-r from-brand-500 to-emerald-400 h-3 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- フィルター＆検索バー -->
+            <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="inline-flex p-1 bg-slate-100 rounded-xl self-start">
+                    <button type="button" data-filter="all" class="filter-btn active px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-white text-slate-800 shadow-sm transition-all">
+                        すべて
+                    </button>
+                    <button type="button" data-filter="uncompleted" class="filter-btn px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all">
+                        未達成
+                    </button>
+                    <button type="button" data-filter="completed" class="filter-btn px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all">
+                        達成済み
+                    </button>
+                </div>
+
+                <div class="relative w-full sm:w-64">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchInput" placeholder="やりたいことを検索..." 
+                        class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all">
+                </div>
+            </div>
+        </section>
+
+        <!-- バケットリスト本体 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <!-- テーブルヘッダー（PC表示用） -->
+            <div class="hidden sm:grid sm:grid-cols-12 gap-3 px-6 py-3.5 bg-slate-50/80 border-b border-slate-200 text-xs font-bold text-slate-500 tracking-wider">
+                <div class="col-span-1 text-center">No.</div>
+                <div class="col-span-1 text-center">達成</div>
+                <div class="col-span-4">やりたいこと</div>
+                <div class="col-span-3">完了日時</div>
+                <div class="col-span-2 text-center">思い出の写真</div>
+                <div class="col-span-1 text-center">削除</div>
+            </div>
+
+            <!-- リストコンテナ -->
+            <div id="bucketListContainer" class="divide-y divide-slate-100">
+                <!-- JavaScriptで動的に行が生成されます -->
+            </div>
+
+            <!-- 空状態メッセージ（フィルター時など） -->
+            <div id="emptyState" class="hidden py-12 px-4 text-center space-y-2">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-slate-100 text-slate-400 mb-1">
+                    <i data-lucide="inbox" class="w-6 h-6"></i>
+                </div>
+                <p class="text-slate-600 font-medium">該当する項目がありません</p>
+                <p class="text-xs text-slate-400">フィルター条件や検索キーワードを変更してみてください</p>
+            </div>
+
+            <!-- 末尾に1項目追加ボタン -->
+            <div class="p-4 bg-slate-50/50 border-t border-slate-100 flex justify-center">
+                <button id="addOneBtn" class="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-xl transition-colors">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>項目を1つ追加する</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- フッター -->
+    <footer class="py-6 text-center text-xs text-slate-400">
+        <p>入力内容・期間・写真はブラウザ内に自動保存されます（写真は自動圧縮して保存）。</p>
+    </footer>
+
+    <!-- カスタム確認モーダル（alert/confirm代替） -->
+    <div id="customModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 transform transition-all">
+            <div class="flex items-center gap-3 text-slate-800">
+                <div id="modalIconContainer" class="p-2 rounded-full bg-amber-100 text-amber-600">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="modalTitle" class="text-lg font-bold">確認</h3>
+            </div>
+            <p id="modalMessage" class="text-sm text-slate-600 leading-relaxed">
+                メッセージ内容
+            </p>
+            <div class="flex justify-end gap-2.5 pt-2">
+                <button id="modalCancelBtn" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                    キャンセル
+                </button>
+                <button id="modalConfirmBtn" class="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl transition-colors">
+                    実行する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 写真拡大プレビューモーダル -->
+    <div id="photoPreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/80 backdrop-blur-xs p-4">
+        <div class="relative max-w-3xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+            <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="previewBadge" class="text-xs font-bold px-2 py-0.5 rounded-md bg-brand-100 text-brand-700 shrink-0">#1</span>
+                    <h3 id="previewTitle" class="text-sm sm:text-base font-bold text-slate-800 truncate">やりたいこと</h3>
+                </div>
+                <button id="closePreviewBtn" type="button" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="bg-slate-950 flex items-center justify-center max-h-[75vh] overflow-hidden p-2">
+                <img id="previewImage" src="" alt="思い出の写真" class="max-h-[70vh] w-auto object-contain rounded-lg">
+            </div>
+            <div class="px-5 py-3 bg-white border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span id="previewDate">完了日時: 未設定</span>
+                <button id="closePreviewFooterBtn" type="button" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition-colors">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-800 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-brand-400 shrink-0"></i>
+            <span id="toastMessage">保存しました</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * バケットリスト管理アプリケーション
+         * 状態管理、localStorage永続化、画像リサイズ圧縮、DOM描画を担当
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- 定数・状態管理 ---
+            const STORAGE_KEY = 'my_bucket_list_data_v1';
+            const PERIOD_STORAGE_KEY = 'my_bucket_list_period_v1';
+            let bucketItems = [];
+            let periodRange = { startDate: '', endDate: '' };
+            let currentFilter = 'all'; // 'all' | 'uncompleted' | 'completed'
+            let searchQuery = '';
+
+            // --- DOM要素の取得 ---
+            const startDateInput = document.getElementById('startDateInput');
+            const endDateInput = document.getElementById('endDateInput');
+            const setThisYearBtn = document.getElementById('setThisYearBtn');
+            const periodDisplayLabel = document.getElementById('periodDisplayLabel');
+            const listContainer = document.getElementById('bucketListContainer');
+            const emptyState = document.getElementById('emptyState');
+            const targetCountInput = document.getElementById('targetCountInput');
+            const applyCountBtn = document.getElementById('applyCountBtn');
+            const addOneBtn = document.getElementById('addOneBtn');
+            const completedCountText = document.getElementById('completedCountText');
+            const totalCountText = document.getElementById('totalCountText');
+            const progressPercentText = document.getElementById('progressPercentText');
+            const progressBar = document.getElementById('progressBar');
+            const searchInput = document.getElementById('searchInput');
+            const filterBtns = document.querySelectorAll('.filter-btn');
+            const presetBtns = document.querySelectorAll('.preset-btn');
+            const exportBtn = document.getElementById('exportBtn');
+            const importInput = document.getElementById('importInput');
+            const resetBtn = document.getElementById('resetBtn');
+
+            // 確認モーダル要素
+            const customModal = document.getElementById('customModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalMessage = document.getElementById('modalMessage');
+            const modalConfirmBtn = document.getElementById('modalConfirmBtn');
+            const modalCancelBtn = document.getElementById('modalCancelBtn');
+            let modalCallback = null;
+
+            // 写真プレビューモーダル要素
+            const photoPreviewModal = document.getElementById('photoPreviewModal');
+            const previewBadge = document.getElementById('previewBadge');
+            const previewTitle = document.getElementById('previewTitle');
+            const previewImage = document.getElementById('previewImage');
+            const previewDate = document.getElementById('previewDate');
+            const closePreviewBtn = document.getElementById('closePreviewBtn');
+            const closePreviewFooterBtn = document.getElementById('closePreviewFooterBtn');
+
+            // --- ユーティリティ関数 ---
+
+            // 現在日時を datetime-local 形式 (YYYY-MM-DDTHH:mm) で取得
+            function getCurrentDateTimeLocal() {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = String(now.getMonth() + 1).padStart(2, '0');
+                const day = String(now.getDate()).padStart(2, '0');
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                return `${year}-${month}-${day}T${hours}:${minutes}`;
+            }
+
+            // ユニークID生成
+            function generateId() {
+                return Date.now().toString(36) + Math.random().toString(36).substring(2, 7);
+            }
+
+            // 画像をリサイズ＆JPEG圧縮してDataURLを返す
+            function compressImageFile(file, maxDimension = 800, quality = 0.72) {
+                return new Promise((resolve, reject) => {
+                    if (!file.type.startsWith('image/')) {
+                        reject(new Error('画像ファイルを選択してください'));
+                        return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            let width = img.width;
+                            let height = img.height;
+
+                            if (width > maxDimension || height > maxDimension) {
+                                if (width > height) {
+                                    height = Math.round((height * maxDimension) / width);
+                                    width = maxDimension;
+                                } else {
+                                    width = Math.round((width * maxDimension) / height);
+                                    height = maxDimension;
+                                }
+                            }
+
+                            const canvas = document.createElement('canvas');
+                            canvas.width = width;
+                            canvas.height = height;
+                            const ctx = canvas.getContext('2d');
+                            // 透過PNGなどの背景を白で塗りつぶし
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, width, height);
+                            ctx.drawImage(img, 0, 0, width, height);
+
+                            const compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
+                            resolve(compressedDataUrl);
+                        };
+                        img.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
+                        img.src = event.target.result;
+                    };
+                    reader.onerror = () => reject(new Error('ファイルの読み込みに失敗しました'));
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            // トースト通知表示
+            let toastTimer;
+            function showToast(message) {
+                const toast = document.getElementById('toast');
+                const toastMsg = document.getElementById('toastMessage');
+                toastMsg.textContent = message;
+                toast.classList.remove('translate-y-20', 'opacity-0');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toast.classList.add('translate-y-20', 'opacity-0');
+                }, 3000);
+            }
+
+            // カスタム確認ダイアログ表示
+            function showConfirmModal(title, message, confirmText, isDanger, onConfirm) {
+                modalTitle.textContent = title;
+                modalMessage.textContent = message;
+                modalConfirmBtn.textContent = confirmText;
+
+                if (isDanger) {
+                    modalConfirmBtn.className = 'px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors';
+                } else {
+                    modalConfirmBtn.className = 'px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl transition-colors';
+                }
+
+                modalCallback = onConfirm;
+                customModal.classList.remove('hidden');
+                customModal.classList.add('flex');
+            }
+
+            function hideModal() {
+                customModal.classList.add('hidden');
+                customModal.classList.remove('flex');
+                modalCallback = null;
+            }
+
+            modalCancelBtn.addEventListener('click', hideModal);
+            modalConfirmBtn.addEventListener('click', () => {
+                if (modalCallback) modalCallback();
+                hideModal();
+            });
+
+            // 写真拡大プレビュー表示・閉じる
+            function openPhotoPreview(item, index) {
+                if (!item.photo) return;
+                previewBadge.textContent = `#${index + 1}`;
+                previewTitle.textContent = item.text.trim() || `やりたいこと #${index + 1}`;
+                previewImage.src = item.photo;
+                previewDate.textContent = item.completedAt
+                    ? `完了日時: ${item.completedAt.replace('T', ' ')}`
+                    : '完了日時: 未設定';
+                photoPreviewModal.classList.remove('hidden');
+                photoPreviewModal.classList.add('flex');
+            }
+
+            function closePhotoPreview() {
+                photoPreviewModal.classList.add('hidden');
+                photoPreviewModal.classList.remove('flex');
+                previewImage.src = '';
+            }
+
+            closePreviewBtn.addEventListener('click', closePhotoPreview);
+            closePreviewFooterBtn.addEventListener('click', closePhotoPreview);
+            photoPreviewModal.addEventListener('click', (e) => {
+                if (e.target === photoPreviewModal) closePhotoPreview();
+            });
+
+            // --- データ永続化 ---
+
+            function formatJapaneseDate(dateStr) {
+                if (!dateStr) return '';
+                const parts = dateStr.split('-');
+                if (parts.length !== 3) return dateStr;
+                return `${parts[0]}年${parseInt(parts[1], 10)}月${parseInt(parts[2], 10)}日`;
+            }
+
+            function updatePeriodDisplay() {
+                const startText = formatJapaneseDate(periodRange.startDate);
+                const endText = formatJapaneseDate(periodRange.endDate);
+                if (startText && endText) {
+                    periodDisplayLabel.textContent = `${startText} 〜 ${endText}`;
+                } else if (startText) {
+                    periodDisplayLabel.textContent = `${startText} 〜 終了日未設定`;
+                } else if (endText) {
+                    periodDisplayLabel.textContent = `開始日未設定 〜 ${endText}`;
+                } else {
+                    periodDisplayLabel.textContent = '期間未設定';
+                }
+            }
+
+            function savePeriodToStorage() {
+                try {
+                    localStorage.setItem(PERIOD_STORAGE_KEY, JSON.stringify(periodRange));
+                } catch (e) {
+                    console.error('期間データの保存に失敗しました:', e);
+                }
+            }
+
+            function loadPeriodFromStorage() {
+                try {
+                    const raw = localStorage.getItem(PERIOD_STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        periodRange = {
+                            startDate: typeof parsed.startDate === 'string' ? parsed.startDate : '',
+                            endDate: typeof parsed.endDate === 'string' ? parsed.endDate : ''
+                        };
+                    }
+                } catch (e) {
+                    console.error('期間データの読み込みに失敗しました:', e);
+                }
+                startDateInput.value = periodRange.startDate;
+                endDateInput.value = periodRange.endDate;
+                updatePeriodDisplay();
+            }
+
+            function saveToStorage() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(bucketItems));
+                    return true;
+                } catch (e) {
+                    console.error('ローカルストレージへの保存に失敗しました:', e);
+                    showToast('保存容量の上限に達しました。不要な写真を削除するかJSONで保存してください');
+                    return false;
+                }
+            }
+
+            function loadFromStorage() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed) && parsed.length > 0) {
+                            bucketItems = parsed.map(item => ({
+                                id: item.id || generateId(),
+                                text: typeof item.text === 'string' ? item.text : '',
+                                completed: Boolean(item.completed),
+                                completedAt: typeof item.completedAt === 'string' ? item.completedAt : '',
+                                photo: typeof item.photo === 'string' ? item.photo : ''
+                            }));
+                            targetCountInput.value = bucketItems.length;
+                            return;
+                        }
+                    }
+                } catch (e) {
+                    console.error('データの読み込みに失敗しました:', e);
+                }
+                // 初期データがない場合はデフォルト30個を生成（最初の3つにサンプル例を配置）
+                initDefaultItems(30);
+            }
+
+            function initDefaultItems(count) {
+                const samples = [
+                    { text: 'オーロラを自分の目で見る', completed: false, completedAt: '', photo: '' },
+                    { text: '47都道府県すべてに足を踏み入れる', completed: false, completedAt: '', photo: '' },
+                    { text: 'スカイダイビングに挑戦する', completed: false, completedAt: '', photo: '' }
+                ];
+                bucketItems = Array.from({ length: count }, (_, idx) => {
+                    if (idx < samples.length) {
+                        return { id: generateId(), ...samples[idx] };
+                    }
+                    return { id: generateId(), text: '', completed: false, completedAt: '', photo: '' };
+                });
+                targetCountInput.value = count;
+                saveToStorage();
+            }
+
+            // --- リスト個数調整ロジック ---
+
+            function resizeBucketList(newCount) {
+                const count = parseInt(newCount, 10);
+                if (isNaN(count) || count < 1 || count > 1000) {
+                    showToast('1〜1000の間の数値を入力してください');
+                    targetCountInput.value = bucketItems.length;
+                    return;
+                }
+
+                const currentLength = bucketItems.length;
+                if (count === currentLength) {
+                    showToast(`すでに ${count} 個に設定されています`);
+                    return;
+                }
+
+                if (count > currentLength) {
+                    // 項目を増やす
+                    const addCount = count - currentLength;
+                    for (let i = 0; i < addCount; i++) {
+                        bucketItems.push({
+                            id: generateId(),
+                            text: '',
+                            completed: false,
+                            completedAt: '',
+                            photo: ''
+                        });
+                    }
+                    saveToStorage();
+                    render();
+                    showToast(`リストを ${count} 個に増やしました`);
+                } else {
+                    // 項目を減らす場合：削除対象に記入済みデータ・写真があるかチェック
+                    const itemsToRemove = bucketItems.slice(count);
+                    const hasData = itemsToRemove.some(item => item.text.trim() !== '' || item.completed || item.photo);
+
+                    const executeShrink = () => {
+                        bucketItems = bucketItems.slice(0, count);
+                        targetCountInput.value = count;
+                        saveToStorage();
+                        render();
+                        showToast(`リストを ${count} 個に変更しました`);
+                    };
+
+                    if (hasData) {
+                        showConfirmModal(
+                            'リスト個数の削減確認',
+                            `${count + 1}番目以降の項目にすでに内容や写真が登録されています。削除して ${count} 個に変更してもよろしいですか？`,
+                            '削除して変更',
+                            true,
+                            executeShrink
+                        );
+                    } else {
+                        executeShrink();
+                    }
+                }
+            }
+
+            // --- 進捗状況の更新 ---
+
+            function updateStats() {
+                const total = bucketItems.length;
+                const completed = bucketItems.filter(item => item.completed).length;
+                const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+                totalCountText.textContent = total;
+                completedCountText.textContent = completed;
+                progressPercentText.textContent = `${percent}%`;
+                progressBar.style.width = `${percent}%`;
+            }
+
+            // --- 描画処理 ---
+
+            function render() {
+                updateStats();
+                listContainer.innerHTML = '';
+
+                // フィルタリング
+                const filteredItems = bucketItems
+                    .map((item, index) => ({ ...item, originalIndex: index }))
+                    .filter(item => {
+                        if (currentFilter === 'completed' && !item.completed) return false;
+                        if (currentFilter === 'uncompleted' && item.completed) return false;
+                        if (searchQuery.trim() !== '') {
+                            const q = searchQuery.toLowerCase();
+                            const matchText = item.text.toLowerCase().includes(q);
+                            const matchNum = String(item.originalIndex + 1).includes(q);
+                            if (!matchText && !matchNum) return false;
+                        }
+                        return true;
+                    });
+
+                if (filteredItems.length === 0) {
+                    emptyState.classList.remove('hidden');
+                } else {
+                    emptyState.classList.add('hidden');
+                }
+
+                const fragment = document.createDocumentFragment();
+
+                filteredItems.forEach(item => {
+                    const row = document.createElement('div');
+                    const isCompleted = item.completed;
+                    row.className = `group transition-colors p-4 sm:px-6 sm:py-3.5 flex flex-col sm:grid sm:grid-cols-12 gap-3 items-start sm:items-center ${
+                        isCompleted ? 'bg-brand-50/40' : 'hover:bg-slate-50/80'
+                    }`;
+
+                    // 1. No.（PC表示用）
+                    const numCol = document.createElement('div');
+                    numCol.className = 'hidden sm:flex sm:col-span-1 justify-center';
+                    const numBadge = document.createElement('span');
+                    numBadge.className = `text-xs font-bold px-2 py-1 rounded-md ${
+                        isCompleted ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-500'
+                    }`;
+                    numBadge.textContent = item.originalIndex + 1;
+                    numCol.appendChild(numBadge);
+
+                    // 2. チェックボックス & モバイル用ヘッダー
+                    const checkCol = document.createElement('div');
+                    checkCol.className = 'flex items-center justify-between w-full sm:w-auto sm:col-span-1 sm:justify-center';
+
+                    const leftMobileWrapper = document.createElement('div');
+                    leftMobileWrapper.className = 'flex items-center gap-3';
+
+                    // モバイル表示時の番号バッジ
+                    const mobileNum = document.createElement('span');
+                    mobileNum.className = `sm:hidden text-xs font-bold px-2 py-0.5 rounded-md ${
+                        isCompleted ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-500'
+                    }`;
+                    mobileNum.textContent = `#${item.originalIndex + 1}`;
+                    leftMobileWrapper.appendChild(mobileNum);
+
+                    const checkboxLabel = document.createElement('label');
+                    checkboxLabel.className = 'relative inline-flex items-center cursor-pointer';
+
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.checked = isCompleted;
+                    checkbox.className = 'sr-only peer';
+                    checkbox.setAttribute('aria-label', `項目 ${item.originalIndex + 1} を完了にする`);
+
+                    const customCheck = document.createElement('div');
+                    customCheck.className = `w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all ${
+                        isCompleted
+                            ? 'bg-brand-600 border-brand-600 text-white shadow-xs'
+                            : 'border-slate-300 bg-white group-hover:border-brand-400'
+                    }`;
+                    customCheck.innerHTML = `<svg class="w-4 h-4 ${isCompleted ? 'opacity-100 scale-100' : 'opacity-0 scale-50'} transition-all" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>`;
+
+                    checkbox.addEventListener('change', (e) => {
+                        const checked = e.target.checked;
+                        bucketItems[item.originalIndex].completed = checked;
+                        if (checked) {
+                            if (!bucketItems[item.originalIndex].completedAt) {
+                                bucketItems[item.originalIndex].completedAt = getCurrentDateTimeLocal();
+                            }
+                        } else {
+                            bucketItems[item.originalIndex].completedAt = '';
+                        }
+                        saveToStorage();
+                        render();
+                    });
+
+                    checkboxLabel.appendChild(checkbox);
+                    checkboxLabel.appendChild(customCheck);
+                    leftMobileWrapper.appendChild(checkboxLabel);
+
+                    checkCol.appendChild(leftMobileWrapper);
+
+                    // モバイル表示時の削除ボタン
+                    const mobileDeleteBtn = document.createElement('button');
+                    mobileDeleteBtn.type = 'button';
+                    mobileDeleteBtn.className = 'sm:hidden text-slate-400 hover:text-rose-500 p-1 rounded-lg transition-colors';
+                    mobileDeleteBtn.title = 'この行を削除';
+                    mobileDeleteBtn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
+                    mobileDeleteBtn.addEventListener('click', () => deleteSingleItem(item.originalIndex));
+                    checkCol.appendChild(mobileDeleteBtn);
+
+                    // 3. やりたいこと入力欄
+                    const textCol = document.createElement('div');
+                    textCol.className = 'w-full sm:col-span-4';
+                    const textInput = document.createElement('input');
+                    textInput.type = 'text';
+                    textInput.value = item.text;
+                    textInput.placeholder = `やりたいこと #${item.originalIndex + 1} を入力...`;
+                    textInput.className = `w-full px-3 py-2 text-sm sm:text-base rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 ${
+                        isCompleted
+                            ? 'bg-transparent border-transparent text-slate-500 line-through decoration-brand-500/60'
+                            : 'bg-white sm:bg-transparent border-slate-200 sm:border-transparent sm:hover:border-slate-200 focus:bg-white focus:border-brand-500 text-slate-800'
+                    }`;
+
+                    textInput.addEventListener('input', (e) => {
+                        bucketItems[item.originalIndex].text = e.target.value;
+                        saveToStorage();
+                    });
+                    textCol.appendChild(textInput);
+
+                    // 4. 完了日時入力欄
+                    const dateCol = document.createElement('div');
+                    dateCol.className = 'w-full sm:col-span-3 flex items-center gap-2';
+
+                    const dateLabelMobile = document.createElement('span');
+                    dateLabelMobile.className = 'sm:hidden text-xs font-medium text-slate-400 shrink-0';
+                    dateLabelMobile.textContent = '完了日時:';
+                    dateCol.appendChild(dateLabelMobile);
+
+                    const dateInput = document.createElement('input');
+                    dateInput.type = 'datetime-local';
+                    dateInput.value = item.completedAt || '';
+                    dateInput.className = `w-full px-2.5 py-1.5 text-xs sm:text-sm rounded-lg border transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 ${
+                        isCompleted
+                            ? 'bg-white border-brand-200 text-brand-800 font-medium'
+                            : 'bg-slate-50 border-slate-200 text-slate-500'
+                    }`;
+
+                    dateInput.addEventListener('change', (e) => {
+                        const val = e.target.value;
+                        bucketItems[item.originalIndex].completedAt = val;
+                        if (val && !bucketItems[item.originalIndex].completed) {
+                            bucketItems[item.originalIndex].completed = true;
+                        }
+                        saveToStorage();
+                        render();
+                    });
+                    dateCol.appendChild(dateInput);
+
+                    // 5. 写真アップロード・サムネイル表示欄（1枚まで）
+                    const photoCol = document.createElement('div');
+                    photoCol.className = 'w-full sm:col-span-2 flex items-center justify-between sm:justify-center gap-2';
+
+                    const photoLabelMobile = document.createElement('span');
+                    photoLabelMobile.className = 'sm:hidden text-xs font-medium text-slate-400 shrink-0';
+                    photoLabelMobile.textContent = '思い出の写真:';
+                    photoCol.appendChild(photoLabelMobile);
+
+                    const fileInput = document.createElement('input');
+                    fileInput.type = 'file';
+                    fileInput.accept = 'image/*';
+                    fileInput.className = 'hidden';
+
+                    fileInput.addEventListener('change', async (e) => {
+                        const file = e.target.files[0];
+                        if (!file) return;
+                        try {
+                            const compressed = await compressImageFile(file, 800, 0.72);
+                            const prevPhoto = bucketItems[item.originalIndex].photo;
+                            bucketItems[item.originalIndex].photo = compressed;
+                            if (saveToStorage()) {
+                                render();
+                                showToast('写真を保存しました');
+                            } else {
+                                bucketItems[item.originalIndex].photo = prevPhoto;
+                            }
+                        } catch (err) {
+                            showToast(err.message || '写真のアップロードに失敗しました');
+                        }
+                        fileInput.value = '';
+                    });
+
+                    if (item.photo) {
+                        // 写真登録済み：サムネイル表示＋ホバー削除ボタン
+                        const thumbWrapper = document.createElement('div');
+                        thumbWrapper.className = 'relative group/photo inline-flex items-center';
+
+                        const thumbImg = document.createElement('img');
+                        thumbImg.src = item.photo;
+                        thumbImg.alt = `項目 ${item.originalIndex + 1} の写真`;
+                        thumbImg.title = 'クリックして拡大表示';
+                        thumbImg.className = 'w-14 h-11 sm:w-16 sm:h-11 object-cover rounded-lg border border-slate-200 shadow-xs cursor-pointer hover:opacity-90 transition-opacity';
+                        thumbImg.addEventListener('click', () => openPhotoPreview(item, item.originalIndex));
+
+                        const removePhotoBtn = document.createElement('button');
+                        removePhotoBtn.type = 'button';
+                        removePhotoBtn.title = '写真を削除';
+                        removePhotoBtn.className = 'absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow-sm sm:opacity-0 sm:group-hover/photo:opacity-100 focus:opacity-100 transition-opacity';
+                        removePhotoBtn.innerHTML = '<i data-lucide="x" class="w-3 h-3"></i>';
+                        removePhotoBtn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            bucketItems[item.originalIndex].photo = '';
+                            saveToStorage();
+                            render();
+                            showToast('写真を削除しました');
+                        });
+
+                        thumbWrapper.appendChild(thumbImg);
+                        thumbWrapper.appendChild(removePhotoBtn);
+                        photoCol.appendChild(thumbWrapper);
+                    } else {
+                        // 写真未登録：アップロードボタン
+                        const uploadBtn = document.createElement('button');
+                        uploadBtn.type = 'button';
+                        uploadBtn.title = '写真を1枚アップロード';
+                        uploadBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-brand-50 hover:text-brand-700 border border-slate-200 hover:border-brand-200 rounded-lg transition-colors';
+                        uploadBtn.innerHTML = '<i data-lucide="camera" class="w-3.5 h-3.5"></i><span>追加</span>';
+                        uploadBtn.addEventListener('click', () => fileInput.click());
+                        photoCol.appendChild(uploadBtn);
+                    }
+
+                    photoCol.appendChild(fileInput);
+
+                    // 6. 操作ボタン（PC表示用）
+                    const actionCol = document.createElement('div');
+                    actionCol.className = 'hidden sm:flex sm:col-span-1 justify-center';
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.type = 'button';
+                    deleteBtn.className = 'text-slate-300 hover:text-rose-500 p-1.5 rounded-lg hover:bg-rose-50 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100';
+                    deleteBtn.title = 'この行を削除';
+                    deleteBtn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
+                    deleteBtn.addEventListener('click', () => deleteSingleItem(item.originalIndex));
+                    actionCol.appendChild(deleteBtn);
+
+                    row.appendChild(numCol);
+                    row.appendChild(checkCol);
+                    row.appendChild(textCol);
+                    row.appendChild(dateCol);
+                    row.appendChild(photoCol);
+                    row.appendChild(actionCol);
+
+                    fragment.appendChild(row);
+                });
+
+                listContainer.appendChild(fragment);
+                // 動的生成されたアイコンを再描画
+                lucide.createIcons();
+            }
+
+            // 個別行の削除
+            function deleteSingleItem(index) {
+                if (bucketItems.length <= 1) {
+                    showToast('リストは最低1個必要です');
+                    return;
+                }
+                const target = bucketItems[index];
+                const doDelete = () => {
+                    bucketItems.splice(index, 1);
+                    targetCountInput.value = bucketItems.length;
+                    saveToStorage();
+                    render();
+                    showToast('項目を削除しました');
+                };
+
+                if (target.text.trim() !== '' || target.completed || target.photo) {
+                    showConfirmModal(
+                        '項目の削除',
+                        `No.${index + 1}「${target.text || '(無題)'}」を削除してもよろしいですか？`,
+                        '削除する',
+                        true,
+                        doDelete
+                    );
+                } else {
+                    doDelete();
+                }
+            }
+
+            // --- イベントリスナー設定 ---
+
+            // 対象期間（開始日・終了日）の変更
+            startDateInput.addEventListener('change', (e) => {
+                periodRange.startDate = e.target.value;
+                savePeriodToStorage();
+                updatePeriodDisplay();
+            });
+
+            endDateInput.addEventListener('change', (e) => {
+                periodRange.endDate = e.target.value;
+                savePeriodToStorage();
+                updatePeriodDisplay();
+            });
+
+            setThisYearBtn.addEventListener('click', () => {
+                const year = new Date().getFullYear();
+                periodRange.startDate = `${year}-01-01`;
+                periodRange.endDate = `${year}-12-31`;
+                startDateInput.value = periodRange.startDate;
+                endDateInput.value = periodRange.endDate;
+                savePeriodToStorage();
+                updatePeriodDisplay();
+                showToast(`${year}年1月1日〜12月31日をセットしました`);
+            });
+
+            // 個数変更ボタン
+            applyCountBtn.addEventListener('click', () => {
+                resizeBucketList(targetCountInput.value);
+            });
+
+            // 個数入力欄でEnterキー押下
+            targetCountInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    resizeBucketList(targetCountInput.value);
+                }
+            });
+
+            // プリセットボタン
+            presetBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const count = btn.dataset.preset;
+                    targetCountInput.value = count;
+                    resizeBucketList(count);
+                });
+            });
+
+            // 1項目追加ボタン
+            addOneBtn.addEventListener('click', () => {
+                if (bucketItems.length >= 1000) {
+                    showToast('最大1000個まで設定できます');
+                    return;
+                }
+                bucketItems.push({
+                    id: generateId(),
+                    text: '',
+                    completed: false,
+                    completedAt: '',
+                    photo: ''
+                });
+                targetCountInput.value = bucketItems.length;
+                saveToStorage();
+                render();
+                showToast('項目を1つ追加しました');
+            });
+
+            // フィルター切り替え
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    filterBtns.forEach(b => {
+                        b.classList.remove('active', 'bg-white', 'text-slate-800', 'shadow-sm');
+                        b.classList.add('text-slate-600');
+                    });
+                    btn.classList.add('active', 'bg-white', 'text-slate-800', 'shadow-sm');
+                    btn.classList.remove('text-slate-600');
+
+                    currentFilter = btn.dataset.filter;
+                    render();
+                });
+            });
+
+            // 検索入力
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value;
+                render();
+            });
+
+            // JSONエクスポート（保存）
+            exportBtn.addEventListener('click', () => {
+                const exportPayload = {
+                    period: periodRange,
+                    items: bucketItems
+                };
+                const dataStr = JSON.stringify(exportPayload, null, 2);
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const dateStr = new Date().toISOString().slice(0, 10);
+                a.href = url;
+                a.download = `bucket-list-${dateStr}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('JSONファイルをダウンロードしました');
+            });
+
+            // JSONインポート（読込）
+            importInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const imported = JSON.parse(event.target.result);
+                        const rawItems = Array.isArray(imported) ? imported : imported.items;
+                        if (!Array.isArray(rawItems) || rawItems.length === 0) {
+                            throw new Error('無効なデータ形式です');
+                        }
+                        if (!Array.isArray(imported) && imported.period) {
+                            periodRange = {
+                                startDate: typeof imported.period.startDate === 'string' ? imported.period.startDate : '',
+                                endDate: typeof imported.period.endDate === 'string' ? imported.period.endDate : ''
+                            };
+                            startDateInput.value = periodRange.startDate;
+                            endDateInput.value = periodRange.endDate;
+                            savePeriodToStorage();
+                            updatePeriodDisplay();
+                        }
+                        bucketItems = rawItems.slice(0, 1000).map(item => ({
+                            id: item.id || generateId(),
+                            text: typeof item.text === 'string' ? item.text : '',
+                            completed: Boolean(item.completed),
+                            completedAt: typeof item.completedAt === 'string' ? item.completedAt : '',
+                            photo: typeof item.photo === 'string' ? item.photo : ''
+                        }));
+                        targetCountInput.value = bucketItems.length;
+                        saveToStorage();
+                        render();
+                        showToast(`${bucketItems.length}件のリストを読み込みました`);
+                    } catch (err) {
+                        showToast('ファイルの読み込みに失敗しました');
+                    }
+                    importInput.value = '';
+                };
+                reader.readAsText(file);
+            });
+
+            // リセットボタン
+            resetBtn.addEventListener('click', () => {
+                showConfirmModal(
+                    'リストのリセット',
+                    'すべての入力内容・達成記録・写真をリセットして初期状態に戻しますか？この操作は取り消せません。',
+                    'リセットする',
+                    true,
+                    () => {
+                        initDefaultItems(30);
+                        periodRange = { startDate: '', endDate: '' };
+                        startDateInput.value = '';
+                        endDateInput.value = '';
+                        savePeriodToStorage();
+                        updatePeriodDisplay();
+                        currentFilter = 'all';
+                        searchQuery = '';
+                        searchInput.value = '';
+                        filterBtns.forEach(b => {
+                            const isAll = b.dataset.filter === 'all';
+                            b.classList.toggle('active', isAll);
+                            b.classList.toggle('bg-white', isAll);
+                            b.classList.toggle('text-slate-800', isAll);
+                            b.classList.toggle('shadow-sm', isAll);
+                            b.classList.toggle('text-slate-600', !isAll);
+                        });
+                        render();
+                        showToast('リストをリセットしました');
+                    }
+                );
+            });
+
+            // --- 初回起動処理 ---
+            loadPeriodFromStorage();
+            loadFromStorage();
+            render();
+        });
+    </script>
+</body>
+</html>
